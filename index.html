@@ -10,6 +10,19 @@
   } catch(e){}
 })();
 </script>
+<script>
+// Embed mode: index.html?embed=stats shows only the HSE Performance Statistics card
+// (for Google Sites). Normal dashboard is untouched when the parameter is absent.
+(function(){
+  try {
+    var q = new URLSearchParams(location.search);
+    if (q.get('embed') === 'stats') {
+      document.documentElement.classList.add('embed-stats');
+      if (q.get('theme') !== 'dark') document.documentElement.removeAttribute('data-theme');
+    }
+  } catch(e){}
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SCI HSE Dashboard</title>
 <link rel="manifest" href="manifest.json">
@@ -170,6 +183,24 @@
     transition:.15s ease;
   }
   .header-theme-btn:hover{background:rgba(255,255,255,0.1); color:#fff; border-color:rgba(255,255,255,0.5);}
+
+  /* ---- Embed mode (?embed=stats): HSE Performance Statistics card only ---- */
+  html.embed-stats body{background:transparent; min-height:0;}
+  html.embed-stats header.topbar,
+  html.embed-stats .bottom-nav,
+  html.embed-stats .more-sheet,
+  html.embed-stats .more-sheet-backdrop,
+  html.embed-stats .notes-fab,
+  html.embed-stats .notes-sheet,
+  html.embed-stats .notes-sheet-backdrop,
+  html.embed-stats .sidebar-col,
+  html.embed-stats .sync-indicator,
+  html.embed-stats .toast-container,
+  html.embed-stats #lastSyncedLabel,
+  html.embed-stats main > *:not(#dashboardView),
+  html.embed-stats #dashboardView > *:not(#hseStatsCard){display:none !important;}
+  html.embed-stats .layout{display:block; padding:8px; max-width:none; margin:0;}
+  html.embed-stats main{display:block;}
 
   .layout{
     display:grid;
@@ -1719,7 +1750,7 @@
         </div>
       </section>
 
-      <section class="board-card">
+      <section class="board-card" id="hseStatsCard">
         <h3 class="display" style="font-size:19px; text-transform:uppercase; color:var(--heading); margin-bottom:2px;">HSE Performance Statistics</h3>
         <div class="caption" style="margin:0 0 16px;">Year-to-date · Synced from HSE Performance Statistic sheet</div>
 
@@ -4133,6 +4164,7 @@ function initLoginGate(){
   }
   let alreadyAuthed = false;
   try { alreadyAuthed = localStorage.getItem(LOGIN_STORAGE_KEY) === '1'; } catch(e){}
+  if (document.documentElement.classList.contains('embed-stats')) alreadyAuthed = true;
   if (alreadyAuthed){
     unlockDashboard();
   } else if (input){
@@ -4161,7 +4193,7 @@ async function registerBadgeSync(reg){
   } catch(e){ /* unsupported or not installed: ignore */ }
 }
 
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && !document.documentElement.classList.contains('embed-stats')) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js')
       .then(reg => registerBadgeSync(reg))
