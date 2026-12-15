@@ -16,7 +16,7 @@
 (function(){
   try {
     var q = new URLSearchParams(location.search);
-    if (q.get('embed') === 'stats') {
+    if (q.get('embed') === 'stats' || /stats\.html$/i.test(location.pathname)) {
       document.documentElement.classList.add('embed-stats');
       if (q.get('theme') !== 'dark') document.documentElement.removeAttribute('data-theme');
     }
