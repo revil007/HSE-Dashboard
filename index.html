@@ -185,7 +185,7 @@
   .header-theme-btn:hover{background:rgba(255,255,255,0.1); color:#fff; border-color:rgba(255,255,255,0.5);}
 
   /* ---- Embed mode (?embed=stats): HSE Performance Statistics card only ---- */
-  html.embed-stats body{background:transparent; min-height:0;}
+  html.embed-stats body{background:transparent; min-height:0; padding-bottom:0;}
   html.embed-stats header.topbar,
   html.embed-stats .bottom-nav,
   html.embed-stats .more-sheet,
@@ -211,7 +211,13 @@
   html.embed-stats .hse-stat-card .k{font-size:9.5px; letter-spacing:0.06em;}
   html.embed-stats .hse-stat-card .sub{font-size:10px; margin-top:2px;}
   html.embed-stats #hseStatsCard .panel{margin-top:6px !important; padding-top:10px !important;}
-  html.embed-stats #hseStatsCard .trend-chart-wrap{height:150px; margin-top:6px !important;}
+  /* Fill the embed box height: charts stretch (desktop) or stay compact (phone) */
+  html.embed-stats #hseStatsCard .trend-chart-wrap{height:auto; flex:1 1 0; min-height:110px; margin-top:6px !important;}
+  html.embed-stats #hseStatsCard .trend-chart-wrap canvas{position:absolute; left:0; top:0;}
+  html.embed-stats #dashboardView{min-height:calc(100vh - 16px);}
+  html.embed-stats #hseStatsCard{flex:1 1 auto; display:flex; flex-direction:column; min-height:0;}
+  html.embed-stats #hseStatsCard .panel{flex:1 1 0; display:flex; flex-direction:column; min-height:0;}
+  html.embed-stats #hseStatsCard .panel .trend-chart-wrap + *{flex:none;}
 
   .layout{
     display:grid;
