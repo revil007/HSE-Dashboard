@@ -201,6 +201,17 @@
   html.embed-stats #dashboardView > *:not(#hseStatsCard){display:none !important;}
   html.embed-stats .layout{display:block; padding:8px; max-width:none; margin:0;}
   html.embed-stats main{display:block;}
+  /* Compact spacing so the card fits a shorter Google Sites embed box */
+  html.embed-stats #hseStatsCard{padding:14px 16px 10px; box-shadow:none;}
+  html.embed-stats #hseStatsCard .caption{margin-bottom:10px !important;}
+  html.embed-stats .hse-stats-row{grid-template-columns:repeat(3,1fr); gap:8px;}
+  html.embed-stats .hse-stat-card.highlight{grid-column:auto;}
+  html.embed-stats .hse-stat-card{padding:9px 11px;}
+  html.embed-stats .hse-stat-card .v{font-size:22px;}
+  html.embed-stats .hse-stat-card .k{font-size:9.5px; letter-spacing:0.06em;}
+  html.embed-stats .hse-stat-card .sub{font-size:10px; margin-top:2px;}
+  html.embed-stats #hseStatsCard .panel{margin-top:6px !important; padding-top:10px !important;}
+  html.embed-stats #hseStatsCard .trend-chart-wrap{height:150px; margin-top:6px !important;}
 
   .layout{
     display:grid;
