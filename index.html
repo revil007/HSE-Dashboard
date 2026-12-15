@@ -925,6 +925,11 @@
   .hse-stat-card.highlight .k{color:#AEB6C2;}
   .hse-stat-card .sub{font-size:11px; color:var(--muted); margin-top:3px;}
   .hse-stat-card.highlight .sub{color:#9AA6B8;}
+  .rates-head{display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:6px 16px;}
+  .rates-summary{display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12.5px; color:var(--muted);}
+  .rates-summary .rs-item{display:inline-flex; align-items:center; gap:5px; white-space:nowrap;}
+  .rates-summary .rs-dot{width:8px; height:8px; border-radius:50%; flex-shrink:0;}
+  .rates-summary .rs-val{font-family:'IBM Plex Mono',monospace; font-weight:500; color:var(--ink);}
   .chart-note{
     font-size:12px; color:var(--green); font-weight:600; margin-top:4px;
     display:flex; align-items:center; gap:5px;
@@ -1770,7 +1775,10 @@
         </div>
 
         <div class="panel" style="margin-top:8px; box-shadow:none; border-color:var(--surface); padding:16px 0 0;">
-          <h3 style="margin-bottom:2px; padding-bottom:0; border-bottom:none;">Safety Rates</h3>
+          <div class="rates-head">
+            <h3 style="margin-bottom:2px; padding-bottom:0; border-bottom:none;">Safety Rates</h3>
+            <div class="rates-summary" id="hseRatesSummary"></div>
+          </div>
           <div class="trend-chart-wrap" style="margin-top:10px;">
             <canvas id="hseRatesChart"></canvas>
             <div class="insp-chart-empty" id="hseRatesEmpty" style="display:none;">
@@ -3293,6 +3301,14 @@ function renderHseRatesChart(stats){
   ].filter(s => stats.metrics[s.key]);
 
   if (hseRatesChartInstance){ hseRatesChartInstance.destroy(); hseRatesChartInstance=null; }
+
+  // Year-to-date value of each rate (from the sheet's To Date column), shown beside the title
+  const summaryEl = document.getElementById('hseRatesSummary');
+  if (summaryEl){
+    const fmt = v => (v === null || v === undefined || Number.isNaN(v)) ? '—' : (Math.round(v * 100) / 100).toString();
+    const shortName = { 'Frequency Rate':'Frequency', 'Incident Rate':'Incident', 'Severity Rate':'Severity' };
+    summaryEl.innerHTML = series.map(s => `<span class="rs-item"><span class="rs-dot" style="background:${s.color}"></span>${shortName[s.key]}<span class="rs-val">${fmt(stats.metrics[s.key].toDate)}</span></span>`).join('');
+  }
 
   const totalPoints = series.reduce((sum,s) => sum + stats.metrics[s.key].months.filter(v=>v!==null).length, 0);
   if (series.length === 0 || totalPoints === 0){
