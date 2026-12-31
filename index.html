@@ -451,6 +451,11 @@
     margin-bottom:18px; padding-bottom:14px; border-bottom:2px solid var(--surface);
   }
   .year-pills{display:flex; gap:6px; margin-top:8px;}
+  .year-bar{display:flex; align-items:center; gap:10px; margin-bottom:-8px;}
+  .year-bar .year-pills{margin-top:0;}
+  .year-bar .yb-label{font-size:11.5px; color:var(--muted); font-family:'IBM Plex Mono',monospace; text-transform:uppercase; letter-spacing:.06em;}
+  .embed-only{display:none;}
+  html.embed-stats .embed-only{display:flex;}
   .year-pill{
     -webkit-appearance:none; appearance:none; border:1px solid var(--border); background:var(--card);
     color:var(--muted); padding:3px 12px; border-radius:999px; cursor:pointer;
@@ -1636,6 +1641,7 @@
 
     <div id="dashboardView" style="display:flex; flex-direction:column; gap:24px;">
       <div id="lastSyncedLabel" style="font-size:11.5px; color:var(--muted); font-family:'IBM Plex Mono',monospace; margin-bottom:-10px;"></div>
+      <div class="year-bar"><span class="yb-label">Data year</span><div class="year-pills" data-ysec="all"></div></div>
       <section class="panels">
         <div class="panel">
           <h3 style="margin-bottom:2px; padding-bottom:0; border-bottom:none;">Task Status</h3>
@@ -1657,7 +1663,6 @@
             <div>
               <h3 style="margin-bottom:2px; padding-bottom:0; border-bottom:none;">Safety Observations</h3>
               <div class="caption" style="margin:0;" id="trendCaption">Current Year · Synced from Observation Form</div>
-              <div class="year-pills" data-ysec="obs"></div>
             </div>
             <div class="trend-total" id="trendTotalStat">
               <span class="n">—</span><span class="l">Total logged</span>
@@ -1675,7 +1680,6 @@
             <div>
               <h3 class="display" style="font-size:19px; text-transform:uppercase; color:var(--heading); margin-bottom:2px;">Inspection Score by Section</h3>
               <div class="caption" style="margin:0;">Latest inspection score (%) in the selected month · Target 80%</div>
-              <div class="year-pills" data-ysec="insp"></div>
             </div>
             <div class="month-nav">
               <button type="button" id="inspMonthPrev" onclick="shiftInspMonth(-1)" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
@@ -1703,7 +1707,6 @@
             <div>
               <h3 class="display" style="font-size:19px; text-transform:uppercase; color:var(--heading); margin-bottom:2px;">Committee Inspection Score by Section</h3>
               <div class="caption" style="margin:0;">Latest inspection score (%) per quarter, before each HSE Committee meeting · Target 80%</div>
-              <div class="year-pills" data-ysec="cmt"></div>
             </div>
             <div class="month-nav">
               <button type="button" id="cmtMonthPrev" onclick="shiftCmtQuarter(-1)" aria-label="Previous quarter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
@@ -1732,7 +1735,6 @@
           <div>
             <h3 class="display" style="font-size:19px; text-transform:uppercase; color:var(--heading); margin-bottom:2px;">Safety Induction</h3>
             <div class="caption" style="margin:0;"><span id="siTotalLbl">Total YTD:</span> <b id="siTotal" style="color:var(--heading);">—</b></div>
-            <div class="year-pills" data-ysec="induction"></div>
           </div>
         </div>
         <div class="trend-chart-wrap tall" style="margin-top:10px;">
@@ -1750,7 +1752,6 @@
           <div>
             <h3 class="display" style="font-size:19px; text-transform:uppercase; color:var(--heading); margin-bottom:2px;" id="tmTitle">HSE Training Matrix</h3>
             <div class="caption" style="margin:0;">Planned, completed & upcoming status, and completion rate by department</div>
-            <div class="year-pills" data-ysec="training"></div>
           </div>
         </div>
         <div class="training-matrix-grid" id="trainingMatrixGrid">
@@ -1788,7 +1789,7 @@
       <section class="board-card" id="hseStatsCard">
         <h3 class="display" style="font-size:19px; text-transform:uppercase; color:var(--heading); margin-bottom:2px;">HSE Performance Statistics</h3>
         <div class="caption" style="margin:0 0 16px;" id="hseCaption">Year-to-date · Synced from HSE Performance Statistic sheet</div>
-        <div class="year-pills" data-ysec="hse" style="margin:-8px 0 14px;"></div>
+        <div class="year-pills embed-only" data-ysec="all" style="margin:-8px 0 14px;"></div>
 
         <div class="hse-stats-row" id="hseStatsRow"></div>
 
@@ -3003,18 +3004,19 @@ function yearSource(part, current){
   return YEAR_DATA[part + ':' + y] || null;
 }
 
-function renderYearPills(part){
+let DASH_YEAR = null;      // null = current year; otherwise the previous year shown across the dashboard
+let DASH_LOADING = null;  // year currently being fetched
+
+function isEmbedMode(){ return document.documentElement.classList.contains('embed-stats'); }
+
+// One year switch for the whole dashboard (the cards that follow the year).
+function renderYearPills(){
   const cur = curYear();
-  const years = [cur, cur - 1];
-  let active;
-  if (part === 'insp') active = Number((inspMonthKey || currentMonthKey()).slice(0, 4));
-  else if (part === 'cmt') active = Number((cmtQuarterKey || currentQuarterKey()).slice(0, 4));
-  else active = viewYear(part);
-  const handler = part === 'insp' ? 'setInspYear' : part === 'cmt' ? 'setCmtYear' : null;
-  const html = years.map(y =>
-    '<button type="button" class="year-pill' + (y === active ? ' active' : '') + (YEAR_LOADING[part] === y ? ' loading' : '') +
-    '" onclick="' + (handler ? handler + '(' + y + ')' : "selectYear('" + part + "'," + y + ')') + '">' + y + '</button>').join('');
-  document.querySelectorAll('.year-pills[data-ysec="' + part + '"]').forEach(el => { el.innerHTML = html; });
+  const active = DASH_YEAR || cur;
+  const html = [cur, cur - 1].map(y =>
+    '<button type="button" class="year-pill' + (y === active ? ' active' : '') + (DASH_LOADING === y ? ' loading' : '') +
+    '" onclick="selectDashboardYear(' + y + ')">' + y + '</button>').join('');
+  document.querySelectorAll('.year-pills[data-ysec="all"]').forEach(el => { el.innerHTML = html; });
 }
 
 function rerenderYearPart(part){
@@ -3024,36 +3026,39 @@ function rerenderYearPart(part){
   else if (part === 'training') renderTrainingMatrix();
 }
 
-async function selectYear(part, y){
-  if (YEAR_LOADING[part]) return;
+async function fetchYearPart(part, y){
+  const res = await fetch(CONFIG.API_URL + '?yearData=' + encodeURIComponent(part) + '&year=' + y);
+  const d = await res.json();
+  if (!d || d.error) throw new Error(d && d.error ? d.error : 'No data');
+  YEAR_DATA[part + ':' + y] = d;
+}
+
+async function selectDashboardYear(y){
+  if (DASH_LOADING) return;
   const cur = curYear();
-  if (y === cur){
-    YEAR_SEL[part] = null;
-    renderYearPills(part);
-    rerenderYearPart(part);
-    return;
-  }
-  const key = part + ':' + y;
-  if (!YEAR_DATA[key]){
-    YEAR_LOADING[part] = y;
-    renderYearPills(part);
-    try{
-      const res = await fetch(CONFIG.API_URL + '?yearData=' + encodeURIComponent(part) + '&year=' + y);
-      const d = await res.json();
-      if (!d || d.error) throw new Error(d && d.error ? d.error : 'No data');
-      YEAR_DATA[key] = d;
-    }catch(err){
-      console.error('Year data failed', err);
-      YEAR_LOADING[part] = null;
-      renderYearPills(part);
-      showToast('Could not load ' + y + ' data', true);
-      return;
+  const parts = isEmbedMode() ? ['hse'] : ['obs', 'hse', 'induction', 'training'];
+  if (y !== cur){
+    const missing = parts.filter(p => !YEAR_DATA[p + ':' + y]);
+    if (missing.length){
+      DASH_LOADING = y;
+      renderYearPills();
+      try{
+        await Promise.all(missing.map(p => fetchYearPart(p, y)));
+      }catch(err){
+        console.error('Year data failed', err);
+        DASH_LOADING = null;
+        renderYearPills();
+        showToast('Could not load ' + y + ' data', true);
+        return;
+      }
+      DASH_LOADING = null;
     }
-    YEAR_LOADING[part] = null;
   }
-  YEAR_SEL[part] = y;
-  renderYearPills(part);
-  rerenderYearPart(part);
+  DASH_YEAR = (y === cur) ? null : y;
+  parts.forEach(p => { YEAR_SEL[p] = DASH_YEAR; });
+  renderYearPills();
+  parts.forEach(rerenderYearPart);
+  if (!isEmbedMode()){ setInspYear(y); setCmtYear(y); }
 }
 
 // Inspection / Committee charts already hold all years in memory: just jump to that year.
