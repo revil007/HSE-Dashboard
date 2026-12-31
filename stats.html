@@ -1736,7 +1736,7 @@
       <section class="board-card">
         <div class="insp-chart-head">
           <div>
-            <h3 class="display" style="font-size:19px; text-transform:uppercase; color:var(--heading); margin-bottom:2px;">HSE Training Matrix 2026</h3>
+            <h3 class="display" style="font-size:19px; text-transform:uppercase; color:var(--heading); margin-bottom:2px;" id="tmTitle">HSE Training Matrix</h3>
             <div class="caption" style="margin:0;">Planned, completed & upcoming status, and completion rate by department</div>
           </div>
         </div>
@@ -3581,6 +3581,8 @@ function renderTrainingMatrix(){
   // Live from the external "HSE Training Matrix 2026" sheet (Training Matrix tab),
   // fetched and summarized server-side in Code.gs (getTrainingMatrix_).
   const tm = STATE.trainingMatrix;
+  const tmTitleEl = document.getElementById('tmTitle');
+  if (tmTitleEl) tmTitleEl.textContent = 'HSE Training Matrix ' + new Date().getFullYear();
   const grid = document.getElementById('trainingMatrixGrid');
   const emptyEl = document.getElementById('trainingMatrixEmpty');
 
