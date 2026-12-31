@@ -450,6 +450,14 @@
     display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap;
     margin-bottom:18px; padding-bottom:14px; border-bottom:2px solid var(--surface);
   }
+  .year-pills{display:flex; gap:6px; margin-top:8px;}
+  .year-pill{
+    -webkit-appearance:none; appearance:none; border:1px solid var(--border); background:var(--card);
+    color:var(--muted); padding:3px 12px; border-radius:999px; cursor:pointer;
+    font:600 12px 'IBM Plex Mono',monospace; line-height:1.4;
+  }
+  .year-pill.active{background:var(--heading); border-color:var(--heading); color:var(--card);}
+  .year-pill.loading{opacity:.55; cursor:progress;}
   .month-nav{display:inline-flex; align-items:center; gap:4px; flex-shrink:0;}
   .month-nav button{
     -webkit-appearance:none; appearance:none; border:1px solid var(--border); background:var(--card);
@@ -1648,7 +1656,8 @@
           <div class="trend-panel-head">
             <div>
               <h3 style="margin-bottom:2px; padding-bottom:0; border-bottom:none;">Safety Observations</h3>
-              <div class="caption" style="margin:0;">Current Year · Synced from Observation Form</div>
+              <div class="caption" style="margin:0;" id="trendCaption">Current Year · Synced from Observation Form</div>
+              <div class="year-pills" data-ysec="obs"></div>
             </div>
             <div class="trend-total" id="trendTotalStat">
               <span class="n">—</span><span class="l">Total logged</span>
@@ -1666,6 +1675,7 @@
             <div>
               <h3 class="display" style="font-size:19px; text-transform:uppercase; color:var(--heading); margin-bottom:2px;">Inspection Score by Section</h3>
               <div class="caption" style="margin:0;">Latest inspection score (%) in the selected month · Target 80%</div>
+              <div class="year-pills" data-ysec="insp"></div>
             </div>
             <div class="month-nav">
               <button type="button" id="inspMonthPrev" onclick="shiftInspMonth(-1)" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
@@ -1693,6 +1703,7 @@
             <div>
               <h3 class="display" style="font-size:19px; text-transform:uppercase; color:var(--heading); margin-bottom:2px;">Committee Inspection Score by Section</h3>
               <div class="caption" style="margin:0;">Latest inspection score (%) per quarter, before each HSE Committee meeting · Target 80%</div>
+              <div class="year-pills" data-ysec="cmt"></div>
             </div>
             <div class="month-nav">
               <button type="button" id="cmtMonthPrev" onclick="shiftCmtQuarter(-1)" aria-label="Previous quarter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg></button>
@@ -1720,7 +1731,8 @@
         <div class="insp-chart-head">
           <div>
             <h3 class="display" style="font-size:19px; text-transform:uppercase; color:var(--heading); margin-bottom:2px;">Safety Induction</h3>
-            <div class="caption" style="margin:0;">Total YTD: <b id="siTotal" style="color:var(--heading);">—</b></div>
+            <div class="caption" style="margin:0;"><span id="siTotalLbl">Total YTD:</span> <b id="siTotal" style="color:var(--heading);">—</b></div>
+            <div class="year-pills" data-ysec="induction"></div>
           </div>
         </div>
         <div class="trend-chart-wrap tall" style="margin-top:10px;">
@@ -1738,6 +1750,7 @@
           <div>
             <h3 class="display" style="font-size:19px; text-transform:uppercase; color:var(--heading); margin-bottom:2px;" id="tmTitle">HSE Training Matrix</h3>
             <div class="caption" style="margin:0;">Planned, completed & upcoming status, and completion rate by department</div>
+            <div class="year-pills" data-ysec="training"></div>
           </div>
         </div>
         <div class="training-matrix-grid" id="trainingMatrixGrid">
@@ -1774,7 +1787,8 @@
 
       <section class="board-card" id="hseStatsCard">
         <h3 class="display" style="font-size:19px; text-transform:uppercase; color:var(--heading); margin-bottom:2px;">HSE Performance Statistics</h3>
-        <div class="caption" style="margin:0 0 16px;">Year-to-date · Synced from HSE Performance Statistic sheet</div>
+        <div class="caption" style="margin:0 0 16px;" id="hseCaption">Year-to-date · Synced from HSE Performance Statistic sheet</div>
+        <div class="year-pills" data-ysec="hse" style="margin:-8px 0 14px;"></div>
 
         <div class="hse-stats-row" id="hseStatsRow"></div>
 
@@ -2935,6 +2949,98 @@ function renderDonut(){
   }).join('');
 }
 
+/* ---------------- Year buttons (view previous years on each card) ---------------- */
+
+const YEAR_SEL = { obs:null, hse:null, induction:null, training:null }; // null = current year
+const YEAR_DATA = {};     // 'hse:2026' -> data fetched from the backend (kept for the session)
+const YEAR_LOADING = {};  // part -> year currently being fetched
+
+function curYear(){ return new Date().getFullYear(); }
+function viewYear(part){ return YEAR_SEL[part] || curYear(); }
+function isPastView(part){ return viewYear(part) !== curYear(); }
+// Data for the selected year (the live STATE slice for the current year)
+function yearSource(part, current){
+  const y = YEAR_SEL[part];
+  if (!y || y === curYear()) return current;
+  return YEAR_DATA[part + ':' + y] || null;
+}
+
+function renderYearPills(part){
+  const cur = curYear();
+  const years = [cur, cur - 1];
+  let active;
+  if (part === 'insp') active = Number((inspMonthKey || currentMonthKey()).slice(0, 4));
+  else if (part === 'cmt') active = Number((cmtQuarterKey || currentQuarterKey()).slice(0, 4));
+  else active = viewYear(part);
+  const handler = part === 'insp' ? 'setInspYear' : part === 'cmt' ? 'setCmtYear' : null;
+  const html = years.map(y =>
+    '<button type="button" class="year-pill' + (y === active ? ' active' : '') + (YEAR_LOADING[part] === y ? ' loading' : '') +
+    '" onclick="' + (handler ? handler + '(' + y + ')' : "selectYear('" + part + "'," + y + ')') + '">' + y + '</button>').join('');
+  document.querySelectorAll('.year-pills[data-ysec="' + part + '"]').forEach(el => { el.innerHTML = html; });
+}
+
+function rerenderYearPart(part){
+  if (part === 'obs') renderTrend();
+  else if (part === 'hse') renderHseStats();
+  else if (part === 'induction') renderSafetyInduction();
+  else if (part === 'training') renderTrainingMatrix();
+}
+
+async function selectYear(part, y){
+  if (YEAR_LOADING[part]) return;
+  const cur = curYear();
+  if (y === cur){
+    YEAR_SEL[part] = null;
+    renderYearPills(part);
+    rerenderYearPart(part);
+    return;
+  }
+  const key = part + ':' + y;
+  if (!YEAR_DATA[key]){
+    YEAR_LOADING[part] = y;
+    renderYearPills(part);
+    try{
+      const res = await fetch(CONFIG.API_URL + '?yearData=' + encodeURIComponent(part) + '&year=' + y);
+      const d = await res.json();
+      if (!d || d.error) throw new Error(d && d.error ? d.error : 'No data');
+      YEAR_DATA[key] = d;
+    }catch(err){
+      console.error('Year data failed', err);
+      YEAR_LOADING[part] = null;
+      renderYearPills(part);
+      showToast('Could not load ' + y + ' data', true);
+      return;
+    }
+    YEAR_LOADING[part] = null;
+  }
+  YEAR_SEL[part] = y;
+  renderYearPills(part);
+  rerenderYearPart(part);
+}
+
+// Inspection / Committee charts already hold all years in memory: just jump to that year.
+function setInspYear(y){
+  const cur = curYear();
+  if (y === cur){
+    inspMonthKey = currentMonthKey();
+  } else {
+    const months = (STATE.inspections || []).map(r => String(r.Date || '').slice(0, 7))
+      .filter(k => k.slice(0, 4) === String(y)).sort();
+    inspMonthKey = months.length ? months[months.length - 1] : (y + '-12');
+  }
+  renderInspectionChart();
+}
+function setCmtYear(y){
+  const cur = curYear();
+  if (y === cur){
+    cmtQuarterKey = currentQuarterKey();
+  } else {
+    const qs = committeeQuarterKeys().filter(k => k.slice(0, 4) === String(y));
+    cmtQuarterKey = qs.length ? qs[qs.length - 1] : (y + '-Q4');
+  }
+  renderCommitteeChart();
+}
+
 let trendChartInstance=null;
 
 const TREND_SERIES = [
@@ -2948,7 +3054,10 @@ function renderTrend(){
   const canvas=document.getElementById('trendChart');
   const wrap=canvas ? canvas.parentElement : null;
   if(!canvas) return;
-  const obs=STATE.observations||[];
+  renderYearPills('obs');
+  const capEl = document.getElementById('trendCaption');
+  if(capEl) capEl.textContent = (isPastView('obs') ? viewYear('obs') : 'Current Year') + ' · Synced from Observation Form';
+  const obs=yearSource('obs', STATE.observations)||[];
 
   if(trendChartInstance){
     trendChartInstance.destroy();
@@ -3120,6 +3229,7 @@ function renderInspectionChart(){
   const emptyEl=document.getElementById('inspectionChartEmpty');
   if(!canvas) return;
   if(!inspMonthKey) inspMonthKey = currentMonthKey();
+  renderYearPills('insp');
   const monthLabel = document.getElementById('inspMonthLabel');
   if(monthLabel) monthLabel.textContent = inspMonthLabelText(inspMonthKey);
   const nextBtn = document.getElementById('inspMonthNext');
@@ -3200,7 +3310,10 @@ let hseIncidentChartInstance=null;
 let hseRatesChartInstance=null;
 
 function renderHseStats(){
-  const stats = STATE.hseStats;
+  renderYearPills('hse');
+  const hseCapEl = document.getElementById('hseCaption');
+  if (hseCapEl) hseCapEl.textContent = (isPastView('hse') ? viewYear('hse') + ' · Full year' : 'Year-to-date') + ' · Synced from HSE Performance Statistic sheet';
+  const stats = yearSource('hse', STATE.hseStats);
   const row = document.getElementById('hseStatsRow');
   if (!row) return;
 
@@ -3226,7 +3339,7 @@ function renderHseStats(){
       sub: stats.lastLTIDate ? ('Last LTI: ' + stats.lastLTIDate) : '', highlight: true
     },
     { k: 'Manhours (To Date)', v: manhours && manhours.toDate !== null ? manhours.toDate.toLocaleString() : '—', sub: '' },
-    { k: 'Avg Employees', v: employees && employees.toDate !== null ? Math.round(employees.toDate) : '—', sub: 'Year-to-date average' }
+    { k: 'Avg Employees', v: employees && employees.toDate !== null ? Math.round(employees.toDate) : '—', sub: isPastView('hse') ? 'Year average' : 'Year-to-date average' }
   ];
 
   row.innerHTML = cards.map(c => `
@@ -3367,7 +3480,10 @@ function renderHseRatesChart(stats){
 let siChartInstance=null;
 
 function renderSafetyInduction(){
-  const data = STATE.safetyInduction;
+  renderYearPills('induction');
+  const siLbl = document.getElementById('siTotalLbl');
+  if (siLbl) siLbl.textContent = isPastView('induction') ? 'Total ' + viewYear('induction') + ':' : 'Total YTD:';
+  const data = yearSource('induction', STATE.safetyInduction);
   const canvas = document.getElementById('siChart');
   const emptyEl = document.getElementById('siEmpty');
   const totalEl = document.getElementById('siTotal');
@@ -3388,11 +3504,11 @@ function renderSafetyInduction(){
 
   // Show Jan up to the current month (or the latest month that has data), so
   // future months don't leave an empty-looking gap on the right.
-  let lastIdx = new Date().getMonth();
+  let lastIdx = isPastView('induction') ? 11 : new Date().getMonth();
   data.monthlyTotals.forEach((v, i) => { if (v > 0 && i > lastIdx) lastIdx = i; });
   const siLabels = data.months.slice(0, lastIdx + 1);
   const siValues = data.monthlyTotals.slice(0, lastIdx + 1);
-  const siCurrentIdx = new Date().getMonth();
+  const siCurrentIdx = isPastView('induction') ? -1 : new Date().getMonth();
   const siBarColors = siValues.map((v, i) => i === siCurrentIdx ? '#2B6E91' : '#3B82A6');
 
   const siValueLabels = {
@@ -3495,6 +3611,7 @@ function renderCommitteeChart(){
   const quarterKeys = committeeQuarterKeys();
   // Default view: the latest quarter that has an inspection (so the chart isn't empty before the next meeting)
   if (!cmtQuarterKey) cmtQuarterKey = quarterKeys.length ? quarterKeys[quarterKeys.length - 1] : currentQuarterKey();
+  renderYearPills('cmt');
   const cmtLabel = document.getElementById('cmtMonthLabel');
   if (cmtLabel) cmtLabel.textContent = quarterLabelText(cmtQuarterKey);
   const cmtNext = document.getElementById('cmtMonthNext');
@@ -3580,9 +3697,10 @@ let tmDeptChartInstance = null;
 function renderTrainingMatrix(){
   // Live from the external "HSE Training Matrix 2026" sheet (Training Matrix tab),
   // fetched and summarized server-side in Code.gs (getTrainingMatrix_).
-  const tm = STATE.trainingMatrix;
+  renderYearPills('training');
+  const tm = yearSource('training', STATE.trainingMatrix);
   const tmTitleEl = document.getElementById('tmTitle');
-  if (tmTitleEl) tmTitleEl.textContent = 'HSE Training Matrix ' + new Date().getFullYear();
+  if (tmTitleEl) tmTitleEl.textContent = 'HSE Training Matrix ' + viewYear('training');
   const grid = document.getElementById('trainingMatrixGrid');
   const emptyEl = document.getElementById('trainingMatrixEmpty');
 
