@@ -3030,6 +3030,12 @@ async function fetchYearPart(part, y){
   const res = await fetch(CONFIG.API_URL + '?yearData=' + encodeURIComponent(part) + '&year=' + y);
   const d = await res.json();
   if (!d || d.error) throw new Error(d && d.error ? d.error : 'No data');
+  // An old (not yet redeployed) Code.gs ignores ?yearData and returns the whole dashboard instead.
+  const valid = part === 'obs' ? Array.isArray(d)
+    : part === 'hse' ? !!d.metrics
+    : part === 'induction' ? Array.isArray(d.monthlyTotals)
+    : part === 'training' ? typeof d.total === 'number' : true;
+  if (!valid) throw new Error('BACKEND_OUTDATED');
   YEAR_DATA[part + ':' + y] = d;
 }
 
@@ -3048,7 +3054,9 @@ async function selectDashboardYear(y){
         console.error('Year data failed', err);
         DASH_LOADING = null;
         renderYearPills();
-        showToast('Could not load ' + y + ' data', true);
+        showToast(String(err && err.message) === 'BACKEND_OUTDATED'
+          ? 'Cannot load ' + y + ' data — deploy the latest Code.gs (New version) first'
+          : 'Could not load ' + y + ' data', true);
         return;
       }
       DASH_LOADING = null;
