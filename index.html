@@ -2091,13 +2091,49 @@ function plGetEntitlement(type){
   if (type === 'Compassionate Leave') return Number(s.compassionate) || 0;
   return 0;
 }
-function plGetCarryForward(){
+// The saved 'Carried Forward' and 'Already Used' settings belong to this base year. Every later year
+// carries forward the previous year's closing balance automatically (no cap).
+const PL_BASE_YEAR = 2026;
+
+function plCurrentYear(){ return new Date().getFullYear(); }
+function plRecordYear(r){
+  const y = Number(String(r.date || '').slice(0, 4));
+  return y || PL_BASE_YEAR;
+}
+// Leave records that count towards a year. The base year also absorbs any earlier records.
+function plRecordsOfYear(year){
+  return getPlRecords().filter(r => {
+    const ry = plRecordYear(r);
+    return year <= PL_BASE_YEAR ? ry <= PL_BASE_YEAR : ry === year;
+  });
+}
+function plUsedInYear(type, year){
+  return plRecordsOfYear(year).filter(r => r.type === type).reduce((sum, r) => sum + plRecordToDays(r), 0);
+}
+function plBaseCarryForward(){
   const s = getPlSettings();
   return (Number(s.carryDays) || 0) + (Number(s.carryHours) || 0) / PL_WORK_HOURS;
 }
-function plGetOpeningUsed(){
+function plBaseOpeningUsed(){
   const s = getPlSettings();
   return (Number(s.openingUsed) || 0) + (Number(s.openingUsedHours) || 0) / PL_WORK_HOURS;
+}
+// Annual Leave brought into 'year': settings for the base year, else last year's closing balance.
+function plCarryForYear(year){
+  if (year <= PL_BASE_YEAR) return plBaseCarryForward();
+  return plClosingBalance(year - 1);
+}
+// Annual Leave balance at 31 Dec of 'year' (full 12 months accrued).
+function plClosingBalance(year){
+  const opening = year <= PL_BASE_YEAR ? plBaseOpeningUsed() : 0;
+  return plCarryForYear(year) + plGetEntitlement('Annual Leave') - opening - plUsedInYear('Annual Leave', year);
+}
+
+function plGetCarryForward(){
+  return plCarryForYear(plCurrentYear());
+}
+function plGetOpeningUsed(){
+  return plCurrentYear() <= PL_BASE_YEAR ? plBaseOpeningUsed() : 0;
 }
 // Annual Leave accrues monthly; leave earned in the current month isn't usable until next month.
 function plAnnualAccrued(){
@@ -2105,8 +2141,9 @@ function plAnnualAccrued(){
   const usableMonths = Math.max(0, Math.min(12, now.getMonth()));
   return plGetEntitlement('Annual Leave') / 12 * usableMonths;
 }
+// Leave taken in the current year only
 function plGetUsed(type){
-  return getPlRecords().filter(r => r.type === type).reduce((sum, r) => sum + plRecordToDays(r), 0);
+  return plUsedInYear(type, plCurrentYear());
 }
 function plGetBalance(type){
   if (type === 'Annual Leave'){
@@ -2165,7 +2202,8 @@ function renderPlRecords(){
   }
 
   const records = plRecordFilter === 'All' ? allRecords : allRecords.filter(r => r.type === plRecordFilter);
-  if (countEl) countEl.textContent = `${allRecords.length} record${allRecords.length===1?'':'s'} this year`;
+  const yearCount = plRecordsOfYear(plCurrentYear()).length;
+  if (countEl) countEl.textContent = `${yearCount} record${yearCount===1?'':'s'} this year`;
 
   if (records.length === 0){
     box.innerHTML = `<div class="empty" style="text-align:center; padding:14px 0;">${allRecords.length === 0 ? 'No leave records yet — add your first one above' : 'No records for this filter'}</div>`;
@@ -2281,7 +2319,7 @@ function plShowSettings(){
       <div class="pl-settings-section-title">Annual Leave</div>
       <div class="pl-settings-list">
         <div class="pl-setting-row">
-          <div><div class="pl-setting-name">Carried Forward</div><div class="pl-setting-desc">Balance carried over from the previous year</div></div>
+          <div><div class="pl-setting-name">Carried Forward${plCurrentYear() > PL_BASE_YEAR ? ' into ' + PL_BASE_YEAR : ''}</div><div class="pl-setting-desc">${plCurrentYear() > PL_BASE_YEAR ? 'Opening balance for ' + PL_BASE_YEAR + '. ' + plCurrentYear() + ' is carried forward automatically: ' + plFormatDuration(plGetCarryForward()) : 'Balance carried over from the previous year'}</div></div>
           <div class="pl-setting-inputs">
             <input id="plSetCarryDays" type="number" min="0" step="0.5" value="${s.carryDays}"><span>days</span>
             <select id="plSetCarryHours">${hourOpts}</select>
